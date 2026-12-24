@@ -1,0 +1,647 @@
+# Kaiterra API
+
+> Complete documentation for Large Language Models
+
+
+---
+
+## Document: REST API overview
+
+Get started with the Kaiterra API, which gives your programs access to the air quality data reported by your Kaiterra devices.
+
+URL: https://dev.kaiterra.com/rest-api
+
+
+# REST API overview
+
+The Kaiterra API allows your programs to access the air quality data reported by your [Sensedge](https://www.kaiterra.com/sensedge), [Sensedge Mini](https://www.kaiterra.com/sensedge-mini), or other device.
+
+## API versions
+
+There are two versions of the API. Both are served from `api.kaiterra.com`, and the same API key works with both.
+
+| Version | Base URL | Reference |
+| --- | --- | --- |
+| API v2 (beta) | `https://api.kaiterra.com/v2` | [API v2 reference](https://dev.kaiterra.com/rest-api/v2) |
+| API v1 | `https://api.kaiterra.com/v1` | [API v1 reference](https://dev.kaiterra.com/rest-api/v1) |
+
+API v2 works with the sensors in your organization: you can list them, and retrieve readings from many of them at once, optionally filtering by building, floor, or space. Note that v2 is in beta, and may change before release.
+
+API v1 retrieves data from one device at a time, by its Unique Device ID (UDID). It's also the only way to access devices that haven't been added to an organization. If you already use API v1, see [Migrating from API v1](https://dev.kaiterra.com/rest-api/v2/migrating-from-v1).
+
+[Auth](https://dev.kaiterra.com/rest-api/auth) applies to both versions. Each version's guide pages are listed in the sidebar, next to its reference.
+
+## Getting started
+
+1. Get an API key. [Auth](https://dev.kaiterra.com/rest-api/auth) explains how to generate one, and how to pass it to each version of the API.
+
+2. Make your first API v2 request: list the sensors in your organization with `GET https://api.kaiterra.com/v2/orgs/me/sensors`.
+
+3. Make your first API v1 request: read a device's latest reading with `GET https://api.kaiterra.com/v1/devices/{id}/top`.
+
+   - Find the UDIDs for your Kaiterra devices in the device's settings (Sensedge) or in the Kaiterra mobile app.
+
+   - If you're a Postman user, you can try out API v1 using our public [Demo workspace](https://www.postman.com/kaiterra/workspace/demo). Note that you'll need to [create a Postman environment](https://learning.postman.com/docs/sending-requests/environments/managing-environments/) with a variable called `api-key` (set to your Kaiterra API key) to try the examples in the collection.
+
+   - Don't have any Kaiterra devices yet? Feel free to use our test devices with API v1 -- the ones with IDs beginning with "00000000-" -- to get familiar with the API:
+
+     1. `00000000-0031-0101-0000-00007e57c0de` is a test Sensedge
+
+     2. `00000000-0001-0101-0000-00007e57c0de` is a test Laser Egg
+
+
+
+---
+
+## Document: Auth
+
+How to get an API key, keep it safe, and authenticate requests to API v1 and API v2.
+
+URL: https://dev.kaiterra.com/rest-api/auth
+
+
+# Auth
+
+All requests to the API must be authenticated with an API key. The same key works with API v1 and API v2, but it's passed differently to each.
+
+## Getting an API key
+
+Get your API key at [app.kaiterra.com](https://app.kaiterra.com). Once you've created an account, go to your [Account Settings](https://app.kaiterra.com/me/account/personal) and click **API Keys**. Finally, click **Generate API Key**.
+
+## Keeping keys safe
+
+All requests must use HTTPS, so the key is [safe from eavesdropping](https://stackoverflow.com/questions/499591/are-https-urls-encrypted). API keys are only suitable for clients that are running on trusted devices, such as a server you control, or a researcher's workstation. These keys must NOT be embedded directly into web pages, or iOS or Android apps.
+
+Our platform allows you to generate and revoke these keys whenever you need to through a secure web application, giving you full control to manage your own key rotation policies. For your security, we strongly recommend you treat API keys like any other sensitive credential. To minimize the risk of a key being compromised, we suggest rotating your API keys at least once a year as a standard security practice.
+
+## When a request is rejected
+
+If authentication information is required but not present, or if it is not accepted, HTTP 401 is returned (401 is called "Unauthorized", but it should really be called "Unauthenticated").
+
+## API v2
+
+Pass your API key as a bearer token ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)):
+
+```
+Authorization: Bearer <your API key>
+```
+
+Unlike API v1, the key is not accepted in the query string; a request that passes `?key=` returns HTTP 401. A request that carries more than one kind of credential is probably a mistake, so it returns HTTP 400.
+
+## API v1
+
+The client includes the key in a URL parameter called `key` (this is how e.g. Google Maps works):
+
+```
+https://api.kaiterra.com/v1/devices/{id}/top?key=<your API key>
+```
+
+
+
+---
+
+## Document: Requests and Responses
+
+Behavior common to all API v2 endpoints, including lists and batch lookups, pagination, expansions, and errors.
+
+URL: https://dev.kaiterra.com/rest-api/v2/requests-and-responses
+
+
+# Requests and Responses
+
+## Lists and batch lookups
+
+There is one envelope for every list: `{"items": [...], "page": {...}}`. `page` is always present, even if `items` is empty, or if this is the last page.
+
+There are two ways to ask for sensors, and the distinction between them is subtle:
+
+- **List with filters.** `GET /v2/orgs/{org}/sensors` selects sensors by filter conditions, such as `ancestor`. If you query for sensors by a building, and the building is empty, you get zero sensors back, not an error.
+- **Batch.** `GET /v2/orgs/{org}/sensors/batch` returns a fixed set of sensors, by ID. On success, the response has exactly the number of IDs that were passed in, in the same order. This means duplicates, or non-existent sensors, or sensors that the client does not have access to, are all errors.
+
+So, `/sensors` uses filter semantics, and `/sensors/batch` uses batch semantics. This is also why `/sensors` can't be filtered by ID: it would be weird to query for a bunch of sensors by ID and only get back some of them.
+
+A batch lookup returns `{"items": [...]}` with no `page`, since the request already fixes the number of items. The exception is `/sensors/batch/readings`, which is paginated because readings can be large. Its reference describes how the IDs are spread across pages.
+
+## Paging
+
+There are two types of collections:
+
+- **Resource collections**. Each item is identified by its ID, and items are individually addressable. Sensors are a resource collection.
+- **Time series**. Each item is a **point** within a **series**. Readings are time series.
+
+**All endpoints that return collections are paginated, without exception.** (A batch lookup returns a fixed set of items, which is not a collection in this sense.)
+
+Collections support one or both of these kinds of pagination:
+
+- Cursor-based. Default. Always supported.
+- Limit-based. Activated by specifying the query parameter `limit`. Only available for resource collections. Useful for building a UI with pages.
+
+### Cursor-based
+
+For responses that span more than one page, the server returns `page.next_cursor`, which the client passes to the next request as `cursor` in the query string. If the client does this in a loop (until `next_cursor` is `null`), no duplicates will be returned, and the first item in the next response will always be the one immediately after the last item in the previous response.
+
+Subsequent requests must use the same query string, apart from `cursor` itself. (The order of the parameters doesn't matter.) Otherwise, HTTP 400 is returned, and the error names `cursor`. Essentially, all cursors contain a fingerprint of the first request that was made.
+
+Cursors are intentionally opaque, to allow us to change their internal details in the future. A cursor returned by the API is valid for the next request only; there's nothing else to be done with it. Clients shouldn't save cursors. Retrying the same request with the same cursor again is valid, but might be slow in some cases.
+
+A response with an empty `items` array DOES NOT imply that there is no data remaining! The same goes for a page of sensors that have no readings. The server may, at its own discretion, return an empty result if the query took too long. The collection is finished when `next_cursor` is `null`, and not before.
+
+### Limit-based
+
+Specify limit-based paging by setting the `limit` query parameter. Valid values are from 1 to 250. For subsequent pages, include `offset` (this is an item count, not a page count). `limit` and `offset` cannot be combined with `cursor`.
+
+The response's `page` object carries `total`, which is the total number of items. The number of pages is of course `ceil(total / limit)`. There is no `page.next_offset` -- the next offset should be chosen when the user of your UI clicks to the next page (or any other page). If all you want to do is to get all items in the collection, use cursor-based pagination.
+
+Note that **the size of the collection can change between requests**; the latest response carries its current size. As a concession, requesting an offset beyond the end of the collection is not an error; instead, an empty `items` list is returned, along with the new size.
+
+### Page size
+
+The size of each page is _intentionally not specified_ and can change at any time! **Clients must not assume anything about the page size**, other than a minimum:
+
+- For resource collections, a cursor page will always have at least 100 items, unless it's the last page.
+- For time series, the page size refers to the number of points in a single series. This will always be at least 2,400. The number of series isn't limited, so a response containing 10 series, for example, could return up to 24,000 points in a single page.
+
+## Expanding responses
+
+`expand=a,b` adds named optional properties to each item in the response. All expansions are parameterless (they're either expanded or they're not), and none are time series. For example, sensors have `latest`, the most recent reading of each metric, where each series has just one point. See [Metrics and Readings](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings).
+
+An `expand` value that the endpoint doesn't know returns HTTP 400.
+
+## Errors
+
+Every error response is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem Details document, served with `Content-Type: application/problem+json`. The standard gives a client one rule for every error: parse the body as this document.
+
+```json
+{
+    "type": "about:blank",
+    "title": "Bad Request",
+    "status": 400,
+    "instance": "urn:kaiterra:request:a1b2c3d4e5f6",
+    "errors": [
+        { "parameter": "limit", "detail": "must be between 1 and 250" }
+    ]
+}
+```
+
+The standard's five members and what we do with them:
+
+- `type`: a URI naming the kind of problem. Always `about:blank` here, which means "the status code is the whole story".
+- `title`: the HTTP reason phrase.
+- `status`: the HTTP status, repeated so that a body pasted into a ticket or stored in a log without its headers still says what happened.
+- `detail`: the error's message, when there is one. It's written for a person to read, and it's not for clients to parse.
+- `instance`: a URI identifying this specific occurrence, in the form `urn:kaiterra:request:<id>`. Always present. Quote it when contacting support.
+
+Field-level errors go in one more member, `errors`, which follows the RFC's own example. It is present only on a 400 or 404 that has field-level information; most errors do not. `errors` is an array, and each entry takes one of two forms:
+
+- `{"detail", "parameter"}` for a problem with a query or path parameter, where `parameter` is the parameter's name.
+- `{"detail", "pointer"}` for a problem in the request body, where `pointer` is a [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) in URI fragment form, such as `#/items/2/parent/id`.
+
+One entry carries one of `pointer` or `parameter`, never both.
+
+These are the statuses that API v2 returns for a failed request:
+
+- `308 Permanent Redirect`: the request was not made against the organization's home region. See [Regions](https://dev.kaiterra.com/rest-api/v2/organizations-and-access#regions).
+- `400 Bad Request`: the request is malformed. If the problem is with specific parameters, `errors` names each one. Otherwise there is only a `detail`, as when a request carries more than one kind of credential.
+- `401 Unauthorized`: missing or invalid credentials. See [Auth](https://dev.kaiterra.com/rest-api/auth).
+- `403 Forbidden`: the credential belongs to another organization, or to no organization. See [Access control](https://dev.kaiterra.com/rest-api/v2/organizations-and-access#access-control).
+- `404 Not Found`: a sensor that was requested by ID doesn't exist, or isn't in your organization. See [Access control](https://dev.kaiterra.com/rest-api/v2/organizations-and-access#access-control). A list whose filters match nothing is a `200` with empty `items`, never a `404`.
+- `500 Internal Server Error`: a fault on our side. There is no `detail`, because internal error text never leaves our servers. The `instance` is how we find the error in our logs, so please include it when contacting support.
+
+
+
+---
+
+## Document: Organizations and Access
+
+How API v2 identifies your organization, its sensors, and the buildings, floors, and spaces they're in, and what your API key is allowed to access.
+
+URL: https://dev.kaiterra.com/rest-api/v2/organizations-and-access
+
+
+# Organizations and Access
+
+## Organizations and `me`
+
+Everything owned by an organization lives under `/v2/orgs/{org}/`. There is no bare `/v2/sensors`. `{org}` is either `me` (the home organization of the authenticated API key) or the organization's ID, so `/v2/orgs/me/sensors` lists your sensors without you having to know your organization's ID.
+
+`GET /v2/orgs/{org}` returns metadata about the organization: its ID and its name. If `{org}` is anything other than `me` or a UUID, HTTP 400 is returned, and the error names `org`.
+
+## IDs
+
+[UUIDs](https://en.wikipedia.org/wiki/Universally_unique_identifier) are the only identifiers in paths and references. They're case-insensitive and may be submitted with or without intermediate dashes (`46048117-86a7-488e-9c58-708f3470ee11` and `4604811786a7488e9c58708f3470ee11` are both OK).
+
+Note that a sensor's ID is not its serial number.
+
+Codes (building, floor, space) are human keys, chosen by whoever set up the building. They appear in references for convenience, but a code can't be used anywhere that an ID is expected.
+
+## Buildings, floors, and spaces
+
+A sensor can be placed in a building, or in a floor or a space inside a building. Two properties of the sensor tell you where it is:
+
+- `parent`: the entity that the sensor is placed in, such as a space.
+- `ancestors`: every entity above the sensor. It is root first and ends with the parent.
+
+References are objects, never bare `*_id` strings: `{"id", "type", "code"}`. That's enough information to identify an entity within an organization, with a bit of extra metadata for convenience.
+
+- `id`: the entity's ID.
+- `type`: always present. One of `building`, `floor`, `space`, `hvac_equipment`, or `ext`. `ext` is an entity imported from another system, whose kind Kaiterra doesn't model.
+- `code`: the entity's code, which is unique among the entities that share a parent. For an `ext` entity it may be empty.
+
+A reference never carries anything beyond these three properties.
+
+To get all of the sensors under a building, floor, or space, pass its ID as `ancestor`. This can be the `id` of any ancestor of the sensor, not just its parent.
+
+## Access control
+
+An API key can only access content that belongs to its own organization. A request for anything else gets one of two responses, and they mean different things:
+
+- 403 says "this exists, and you can't access it."
+- 404 says "this does not exist, or you're not allowed to know whether it exists."
+
+A request to an organization that the API key can't access, such as `/v2/orgs/{another org's ID}/sensors`, returns 403. (Far more often than not, this means that someone got their API keys mixed up.) An API key that doesn't belong to any organization also gets 403.
+
+A request for a sensor that exists, but isn't in your organization, returns 404. As far as your organization is concerned, that sensor does not exist.
+
+Sensors that haven't been added to an organization can't be accessed with API v2 at all. Use [API v1](https://dev.kaiterra.com/rest-api/v1) for those.
+
+Within your organization, an API key can access the sensors in the buildings that its user account has access to.
+
+## Regions
+
+Each organization has a home region, which is where its data is stored. If a request is not made against the organization's home region, the response is a `308` redirect to the home region, with the full URL in the `Location` header. Repeat the request there, with the same credentials.
+
+
+
+---
+
+## Document: Migrating from API v1
+
+The departures from API v1 that you'll run into when moving a program to API v2, including access, auth, readings, and batch requests.
+
+URL: https://dev.kaiterra.com/rest-api/v2/migrating-from-v1
+
+
+# Migrating from API v1
+
+API v1 is built around the device: you give it a UDID, and it gives you that device's data. API v2 is built around the organization. So a program that moves to v2 has to change how it finds its sensors, as well as how it reads them. This page lists the departures from v1.
+
+## Data you can reach
+
+You cannot use the v2 API to access your personal sensors. v2 can only access content bound to an organization. The same goes for the [test devices](https://dev.kaiterra.com/rest-api). Keep using API v1 for those. See [Access control](https://dev.kaiterra.com/rest-api/v2/organizations-and-access#access-control).
+
+A sensor's ID in v2 is the same as its UDID in v1. What changes is where to find it: under its organization, at `/v2/orgs/{org}/sensors`, instead of at `/v1/devices/{id}`.
+
+## Auth
+
+v1 takes the API key in a URL parameter called `key`. v2 takes it as a bearer token (`Authorization: Bearer <key>`) and in no other way; a v2 request that passes `?key=` returns HTTP 401. See [Auth](https://dev.kaiterra.com/rest-api/auth).
+
+## Readings
+
+For endpoints that return readings:
+
+- `group_by` is renamed to `rollup`. See [Rollups](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings#rollups).
+- `begin` is required.
+- The timestamps of time buckets are the _beginning_ of the bucket, instead of the end. Correspondingly, `begin` and `end` are now the inclusive and exclusive bound, respectively.
+- `param` (for "parameter") is now called `metric`, and metrics use plain names instead of the raw device codes: `co2` instead of `rco2`, `pm25` instead of `rpm25c`, `temperature` instead of `rtemp`, `humidity` instead of `rhumid`. See [Metric names](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings#metric-names).
+- `rtvoc` is no longer available. Use `tvoc`.
+- `span` and `source` are no longer present. With `rollup`, each point covers exactly one bucket; without it, points are the readings as the sensor reported them.
+- Points are returned in ascending order by time, so the first page contains the earliest data.
+- `limit` is not supported for readings. Pagination uses `page.next_cursor` instead of `_links.next`. See [Paging](https://dev.kaiterra.com/rest-api/v2/requests-and-responses#paging).
+- Averages use the building's time zone. There is no `time_zone` parameter, so this currently can't be overridden.
+- Returned timestamps use RFC 3339 with the UTC offset of the building's time zone, not UTC. See [Timestamps](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings#timestamps).
+- `aqi` is no longer available.
+- Query parameters that control the units aren't supported. Quantities are returned in your account's preferred units. See [Units](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings#units).
+
+## Batch requests
+
+Be careful with the word "batch", because it means something different in each version. In v1, `POST /v1/batch` bundles several unrelated API requests into a single HTTP request. In v2, a batch endpoint such as `GET /v2/orgs/{org}/sensors/batch` returns a fixed set of sensors by ID: exactly the sensors that were asked for, in the same order.
+
+If you used v1's batch to read many sensors at once, v2 has endpoints that do this directly. `GET /v2/orgs/{org}/sensors/readings` returns readings from every sensor in your organization (or every sensor under one building, floor, or space), and `GET /v2/orgs/{org}/sensors/batch/readings` returns readings from up to 100 sensors by ID.
+
+
+
+---
+
+## Document: Metrics and Readings
+
+How to query sensor readings with API v2, the format they're returned in, how timestamps, time ranges, rollups, and units work, plus the full list of metric names and unit codes.
+
+URL: https://dev.kaiterra.com/rest-api/v2/metrics-and-readings
+
+
+# Metrics and Readings
+
+There are two shapes of queries for readings:
+
+- **Time range.** Retrieves readings from a range of time, optionally averaging by hour, day, etc. Served by the `/readings` endpoints: `GET /v2/orgs/{org}/sensors/readings` and `GET /v2/orgs/{org}/sensors/batch/readings`. The readings are returned in each sensor's `readings` property.
+- **Latest.** Retrieves the most recent reading of each metric reported by the sensor, however old it is. Served by `expand=latest` on the sensor endpoints, and returned in each sensor's `latest` property, where each metric has exactly one point. A metric whose latest reading is more than 24 hours older than the sensor's newest reading is left out, so a module that was removed stops appearing.
+
+## Reading format
+
+Readings are returned first as an array of metrics, with a series of points under each metric. (The sensor's other properties are omitted from this example.)
+
+```json
+{
+    "items": [
+        {
+            "id": "018f0c3a-5b7e-7c1d-9a2b-3c4d5e6f7a8b",
+            "name": "Lobby",
+            "readings": [
+                {
+                    "metric": "pm25",
+                    "units": "µg/m³",
+                    "points": [
+                        { "ts": "2025-03-01T09:00:00-05:00", "value": 12.5 },
+                        { "ts": "2025-03-01T10:00:00-05:00", "value": 14 }
+                    ]
+                },
+                {
+                    "metric": "temperature",
+                    "units": "C",
+                    "points": [
+                        { "ts": "2025-03-01T09:00:00-05:00", "value": 21.5 },
+                        { "ts": "2025-03-01T10:00:00-05:00", "value": 22 }
+                    ]
+                }
+            ]
+        }
+    ],
+    "page": { "next_cursor": null }
+}
+```
+
+In an analogy to row-major or column-major format, this format is "metric-major": each metric and its units are presented for the entire time range before the next metric arrives. This compresses better, and the units only have to be stated once.
+
+Each series under `readings` or `latest` has the following properties:
+
+- `metric`: The metric name, as in `pm25`, `co2`, `cct`, etc. These are listed in [Metric names](#metric-names).
+- `units`: The units code that applies to every value in `points`. These are listed in [Unit codes](#unit-codes).
+- `points`: The readings, in ascending order by time. Even if there's only one point, this is still an array.
+
+Each point is one value of the metric, and the time at which it was measured:
+
+- `ts`: The timestamp. See [Timestamps](#timestamps).
+- `value`: A number.
+
+A metric appears at most once per sensor, even if more than one of the sensor's modules measures it.
+
+## Timestamps
+
+All dates/times follow [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) (a refinement of ISO 8601), which looks like `2025-03-01T09:00:00-05:00`. In requests, a time can be expressed in any valid offset from UTC, including `Z`. Fractional seconds are tolerated but ignored.
+
+In returned timestamps, the offset from UTC comes from the time zone where the sensor lives, i.e. the building's configured time zone. Sensors that are not assigned to a building use UTC (`Z`), as do sensors in a building that has no time zone configured.
+
+When `rollup` is specified, the timestamp is the _beginning_ of the "bucket" of time whose readings were averaged to produce the value.
+
+## Time ranges
+
+Time range queries use these query parameters:
+
+- `begin` (required): the **inclusive** lower bound of the query.
+- `end`: the **exclusive** upper bound of the query. Default: now. If the response spans more than one page, "now" is the time of the first request, and later pages keep using that value.
+
+In mathematical notation, a reading is returned if its timestamp falls in the half-open interval `[begin, end)`.
+
+Since `end < begin` will always return no data, and is probably a mistake, this returns HTTP 400.
+
+## Rollups
+
+`rollup` aggregates readings in chunks of the given amount of time. For example, for hourly averages, use `rollup=1h`. Without `rollup`, readings are returned as the sensor reported them.
+
+In detail: `rollup` divides time into "buckets", and the readings in each bucket are averaged to produce one point. A bucket is included if the bucket's timestamp (again, the beginning of the bucket) falls in `[begin, end)`. All available data inside the bucket is always included in the average, even if `end` falls midway through it. The bucket that ends in the future is partial; only the data we have so far is included.
+
+Valid values for `rollup` are as follows:
+
+- For values less than `1h`, `rollup` must divide evenly into `1h`. For example: `1m`, `5m`, `15m`, `30m`.
+- Else, for values less than `24h`, `rollup` must be a whole number of hours, and divide evenly into `24h`. For example: `1h`, `6h`, `12h`.
+- Else, `rollup` must be a whole number of days, up to `30d`. For example: `24h`, `1d`, `7d`.
+
+The boundaries between buckets depend on the building's time zone. For example, `rollup=24h` represents daily averages, midnight to midnight local time. During a daylight saving time transition, a `rollup=24h` bucket will contain 23 hours (in spring) or 25 hours (in autumn). In other words, `rollup=24h` isn't a strict 24 hour bucket.
+
+A few more things to know:
+
+- Since our devices report data once a minute, `rollup=1m` basically has the effect of truncating the seconds on reading timestamps.
+- `30d` is not the same as "monthly"; there's currently no way to express a monthly rollup.
+- Buckets of more than one day are counted from the Sunday before 1970-01-01, the Unix epoch (so 7 day averages are Sunday-Saturday). There's currently no way to change this.
+
+## Units
+
+Returned quantities are expressed in the preferred units of your user account, which you set in the Kaiterra dashboard. Query parameters that control the units aren't supported.
+
+This means the "Default Units" in the table below are only defaults. `temperature` is returned in `F` if your account prefers Fahrenheit, and `tvoc` may be in `µg/m³` instead of `ppb`. Clients should always check `units` instead of assuming.
+
+## Metric names
+
+| Metric                 | Meaning                                                                                                          | Default Units |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------- |
+| `co2`                  | Carbon dioxide                                                                                                   | ppm           |
+| `o3`                   | Ozone                                                                                                            | ppb           |
+| `pm1`                  | PM1                                                                                                              | µg/m³         |
+| `pm25`                 | PM2.5                                                                                                            | µg/m³         |
+| `pm10`                 | PM10                                                                                                             | µg/m³         |
+| `humidity`             | Relative humidity                                                                                                | %             |
+| `temperature`          | Temperature                                                                                                      | C             |
+| `tvoc`                 | Total Volatile Organic Compounds (TVOC)                                                                          | ppb           |
+| `pir`                  | Passive infrared (0: no movement detected; 1: movement detected)                                                 | x             |
+| `atmospheric_pressure` | Ambient atmospheric pressure                                                                                     | Pa            |
+| `light_clear`          | Illuminance measured with no filter                                                                              | lx            |
+| `light_red`            | Illuminance measured through a red filter                                                                        | lx            |
+| `light_green`          | Illuminance measured through a green filter                                                                      | lx            |
+| `light_blue`           | Illuminance measured through a blue filter                                                                       | lx            |
+| `light_ir`             | Illuminance measured through an infrared filter                                                                  | lx            |
+| `cct`                  | Correlated Color Temperature                                                                                     | K             |
+| `co`                   | Carbon monoxide                                                                                                  | ppm           |
+| `no2`                  | Nitrogen dioxide (NO2)                                                                                           | ppb           |
+| `dew_point`            | Dew point (derived using the Magnus-Tetens approximation, with the coefficients from Alduchov & Eskridge (1996)) | C             |
+| `laeq`                 | A-weighted equivalent continuous sound level, the figure most building and occupational standards use            | dB            |
+| `lceq`                 | C-weighted equivalent continuous sound level, which keeps more low-frequency energy than A-weighting             | dB            |
+| `lzeq`                 | Z-weighted (flat, unweighted) equivalent continuous sound level                                                  | dB            |
+| `lamax`                | Highest A-weighted sound level observed during the sampling interval                                             | dB            |
+| `la10`                 | A-weighted sound level exceeded 10% of the sampling interval (the level of the loud events)                      | dB            |
+| `la90`                 | A-weighted sound level exceeded 90% of the sampling interval (the background level)                              | dB            |
+| `fluct`                | Sound fluctuation: `laeq` minus `la90`, each rounded to a whole decibel first (derived, not measured)            | dB            |
+
+## Unit codes
+
+| Code    | Meaning                                                     |
+| ------- | ----------------------------------------------------------- |
+| `ppm`   | Parts per million (volumetric concentration)                |
+| `ppb`   | Parts per billion                                           |
+| `µg/m³` | Micrograms per cubic meter (mass concentration)             |
+| `mg/m³` | Milligrams per cubic meter                                  |
+| `C`     | Degrees Celsius                                             |
+| `F`     | Degrees Fahrenheit                                          |
+| `x`     | Count of something, such as readings in a sampling interval |
+| `%`     | Percentage, as with relative humidity                       |
+| `lx`    | Lumens per square meter (illuminance)                       |
+| `Pa`    | Pascals, or Newtons per square meter (pressure)             |
+| `hPa`   | Hectopascals                                                |
+| `mbar`  | Millibars                                                   |
+| `mmHg`  | Millimeters of mercury                                      |
+| `K`     | Kelvins                                                     |
+| `dB`    | Decibels (sound levels are relative to 20 µPa)              |
+
+
+
+---
+
+## Document: Sensor Reading Data Format
+
+How sensor readings are structured in API v1 responses, plus the full list of parameter codes and unit codes.
+
+URL: https://dev.kaiterra.com/rest-api/v1/sensor-reading-format
+
+
+# Sensor Reading Data Format
+
+Data on various pollutants or other parameters (like temperature and humidity) are returned first as an array of parameters, with a series of data points under each parameter:
+
+```json
+{
+    "data": [
+        {
+            "param": "rpm25c",
+            "units": "µg/m³",
+            "source": "km100",
+            "span": 60,
+            "points": [
+                {
+                    "ts": "2020-06-17T03:40:00Z",
+                    "value": 120
+                }
+            ]
+        },
+        {
+            "param": "rtemp",
+            "units": "%",
+            "span": 60,
+            "points": [
+                {
+                    "ts": "2020-06-17T03:40:00Z",
+                    "value": 62
+                }
+            ]
+        }
+    ]
+}
+```
+
+Each series under `data` has the following properties:
+
+- `param`: The parameter code. These are listed below.
+- `units`: The units under which the parameter is expressed. These are listed below.
+- `source`: (Present for sensor modules) The module that captured the parameter reading. For instance, `km102` identifies the KM-102 sensor module.
+- `span`: The sampling interval, in seconds, over which this measurement was taken. For example, 60 refers to a sample taken over the span of one minute, and 3600 designates hourly averages.
+- `points`: The actual array of data points for this series. Even if the series has only one data point, this is still an array.
+
+## Parameter Codes
+
+| Code                   | Meaning                                                                                                          | Default Units |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------- |
+| `rco2`                 | Carbon dioxide                                                                                                   | ppm           |
+| `ro3`                  | Ozone                                                                                                            | ppb           |
+| `rpm1c`                | PM1                                                                                                              | µg/m³         |
+| `rpm25c`               | PM2.5                                                                                                            | µg/m³         |
+| `rpm10c`               | PM10                                                                                                             | µg/m³         |
+| `rhumid`               | Relative humidity                                                                                                | %             |
+| `rtemp`                | Temperature                                                                                                      | C             |
+| `tvoc`                 | Total Volatile Organic Compounds (TVOC)                                                                          | ppb           |
+| `pir`                  | Passive infrared (0: no movement detected; 1: movement detected)                                                 | x             |
+| `atmospheric_pressure` | Ambient atmospheric pressure                                                                                     | Pa            |
+| `light_clear`          | Illuminance measured with no filter                                                                              | lx            |
+| `light_red`            | Illuminance measured through a red filter                                                                        | lx            |
+| `light_green`          | Illuminance measured through a green filter                                                                      | lx            |
+| `light_blue`           | Illuminance measured through a blue filter                                                                       | lx            |
+| `light_ir`             | Illuminance measured through an infrared filter                                                                  | lx            |
+| `cct`                  | Correlated Color Temperature                                                                                     | K             |
+| `co`                   | Carbon monoxide                                                                                                  | ppm           |
+| `no2`                  | Nitrogen dioxide (NO2)                                                                                           | ppb           |
+| `dew_point`            | Dew point (derived using the Magnus-Tetens approximation, with the coefficients from Alduchov & Eskridge (1996)) | C             |
+| `laeq`                 | A-weighted equivalent continuous sound level, the figure most building and occupational standards use            | dB            |
+| `lceq`                 | C-weighted equivalent continuous sound level, which keeps more low-frequency energy than A-weighting             | dB            |
+| `lzeq`                 | Z-weighted (flat, unweighted) equivalent continuous sound level                                                  | dB            |
+| `lamax`                | Highest A-weighted sound level observed during the sampling interval                                             | dB            |
+| `la10`                 | A-weighted sound level exceeded 10% of the sampling interval (the level of the loud events)                      | dB            |
+| `la90`                 | A-weighted sound level exceeded 90% of the sampling interval (the background level)                              | dB            |
+| `fluct`                | Sound fluctuation: `laeq` minus `la90`, each rounded to a whole decibel first (derived, not measured)            | dB            |
+
+The following parameter codes are deprecated:
+
+- `rtvoc`: Total Volatile Organic Compounds (TVOC), prior to alignment across devices and with global standards. Will be removed from the API in October 2027. Use `tvoc` instead.
+
+## Unit Codes
+
+| Code    | Meaning                                                     |
+| ------- | ----------------------------------------------------------- |
+| `ppm`   | Parts per million (volumetric concentration)                |
+| `ppb`   | Parts per billion                                           |
+| `µg/m³` | Micrograms per cubic meter (mass concentration)             |
+| `mg/m³` | Milligrams per cubic meter                                  |
+| `C`     | Degrees Celsius                                             |
+| `F`     | Degrees Fahrenheit                                          |
+| `x`     | Count of something, such as readings in a sampling interval |
+| `%`     | Percentage, as with relative humidity                       |
+| `lx`    | Lumens per square meter (illuminance)                       |
+| `Pa`    | Pascals, or Newtons per square meter (pressure)             |
+| `K`     | Kelvins                                                     |
+| `dB`    | Decibels (sound levels are relative to 20 µPa)              |
+
+
+
+---
+
+## Document: Common Parameters
+
+Conventions shared by the API v1 endpoints, including device IDs, timestamps, coordinates, the aqi parameter, and recommended request headers.
+
+URL: https://dev.kaiterra.com/rest-api/v1/common-parameters
+
+
+# Common Parameters
+
+Unique Device IDs (UDIDs) for Kaiterra devices are 128-bit random [UUIDs](https://en.wikipedia.org/wiki/Universally_unique_identifier). They're case-insensitive and may be submitted with or without intermediate dashes (`46048117-86a7-488e-9c58-708f3470ee11` and `4604811786a7488e9c58708f3470ee11` are both OK).
+
+The API enforces access control on device data as follows:
+
+- For devices managed under an organization, access is restricted to users within that organization, and the API keys they create. For example, consider a device owned by Organization A: if a user who belongs to another organization (or who does not belong to any organization) creates an API key and attempts to access data for that device, the API will return `HTTP 403 Forbidden`.
+
+- Data for devices not added to an organization can be accessed by any API key. While UDIDs consist of 128 random bits and are therefore unguessable, API users should treat them as secrets that should not be published online (such as in a public Git repository).
+
+All dates/times follow [RFC3339](http://tools.ietf.org/html/rfc3339) (a refinement of ISO8601), which looks like `2016-12-07T05:32:16Z`. Milliseconds are accepted but are ignored (truncated). All times must be in UTC; any that aren't will be rejected with `400 bad request`.
+
+All sampling intervals, such as for hourly-averaged data, are labelled by the _ending_ time of the sample sample, not the starting time. This is consistent with the way all apps report hourly average data from official sensors, probably because it avoids the problem of users thinking that the data they're seeing is an hour older than it is. Note that this implies daily data for e.g. the 15th of March is labelled as `2016-03-16T00:00Z`, so clients may want to subtract a day when labelling such data.
+
+There is no hour 24; a bucket extending from 11pm on Dec 31 to midnight is labelled as 01-01 00:00, length 1 hour.
+
+Latitude and longitude are specified in requests as a comma-separated pair, like `40.677715,-73.868130` (latitude, longitude), and in responses as an array of length 2 (again, latitude, then longitude).
+
+The `aqi` query string parameter, if present, causes APIs returning pollutant data to precalculate corresponding air quality index values according to the [air quality index](https://en.wikipedia.org/wiki/Air_quality_index) of the given country or region. Codes are the 2-character codes from [ISO3166](https://en.wikipedia.org/wiki/ISO_3166). Supported values are `us`, `in`, and `cn`.
+
+## Request Headers
+
+The following headers are technically optional but are a good idea:
+
+- `Accept-Encoding`: `gzip` is supported; clients are encouraged to use it.
+- `Content-Encoding`: if there is a request body, this header denotes its encoding. Always use UTF-8.
+
+
+
+---
+
+## Document: Kaiterra developer documentation
+
+How to get the air quality data measured by Kaiterra sensors into your own systems.
+
+URL: https://dev.kaiterra.com/
+
+
+# Kaiterra developer documentation
+
+Kaiterra sensors measure the air in a building: CO₂, particulates, TVOC, temperature, humidity and, depending on the model, ozone, NO₂, CO, light, occupancy and sound. This site covers every way to get that data into your own systems.
+
+This site is for integrating with Kaiterra. Installing sensors is covered in the [support centre](https://support.kaiterra.com/), and published accuracy and ranges are on the product spec sheets at [kaiterra.com](https://www.kaiterra.com/).
+
+## API reference
+
+- [API v2 OpenAPI spec](https://dev.kaiterra.com/rest-api/v2/2.0.0-beta/openapi.yaml)
+- [API v1 OpenAPI spec](https://dev.kaiterra.com/rest-api/v1/2025-02-26/openapi.yaml)

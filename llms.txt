@@ -1,0 +1,20 @@
+# Kaiterra API
+
+> Documentation files for Large Language Models
+
+## Documentation
+
+- [REST API overview](https://dev.kaiterra.com/rest-api.md): Get started with the Kaiterra API, which gives your programs access to the air quality data reported by your Kaiterra devices.
+- [Auth](https://dev.kaiterra.com/rest-api/auth.md): How to get an API key, keep it safe, and authenticate requests to API v1 and API v2.
+- [Requests and Responses](https://dev.kaiterra.com/rest-api/v2/requests-and-responses.md): Behavior common to all API v2 endpoints, including lists and batch lookups, pagination, expansions, and errors.
+- [Organizations and Access](https://dev.kaiterra.com/rest-api/v2/organizations-and-access.md): How API v2 identifies your organization, its sensors, and the buildings, floors, and spaces they're in, and what your API key is allowed to access.
+- [Migrating from API v1](https://dev.kaiterra.com/rest-api/v2/migrating-from-v1.md): The departures from API v1 that you'll run into when moving a program to API v2, including access, auth, readings, and batch requests.
+- [Metrics and Readings](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings.md): How to query sensor readings with API v2, the format they're returned in, how timestamps, time ranges, rollups, and units work, plus the full list of metric names and unit codes.
+- [Sensor Reading Data Format](https://dev.kaiterra.com/rest-api/v1/sensor-reading-format.md): How sensor readings are structured in API v1 responses, plus the full list of parameter codes and unit codes.
+- [Common Parameters](https://dev.kaiterra.com/rest-api/v1/common-parameters.md): Conventions shared by the API v1 endpoints, including device IDs, timestamps, coordinates, the aqi parameter, and recommended request headers.
+- [Kaiterra developer documentation](https://dev.kaiterra.com/index.md): How to get the air quality data measured by Kaiterra sensors into your own systems.
+
+## API reference
+
+- [API v2 OpenAPI spec](https://dev.kaiterra.com/rest-api/v2/2.0.0-beta/openapi.yaml)
+- [API v1 OpenAPI spec](https://dev.kaiterra.com/rest-api/v1/2025-02-26/openapi.yaml)
