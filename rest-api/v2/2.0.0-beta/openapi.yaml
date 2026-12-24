@@ -1,0 +1,1183 @@
+openapi: 3.0.3
+info:
+  title: Kaiterra API v2
+  version: 2.0.0-beta
+  description: >
+    The Kaiterra API v2 allows your programs to access the sensors in your organization, and the air
+    quality data they report. Note that v2 is in beta, and may change before release.
+
+
+    To get started, see [Auth](https://dev.kaiterra.com/rest-api/auth). Behavior common to all
+    endpoints is described in [Organizations and
+    Access](https://dev.kaiterra.com/rest-api/v2/organizations-and-access), [Requests and
+    Responses](https://dev.kaiterra.com/rest-api/v2/requests-and-responses), and [Metrics and
+    Readings](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings). If you already use API
+    v1, see [Migrating from API v1](https://dev.kaiterra.com/rest-api/v2/migrating-from-v1).
+  contact:
+    name: Kaiterra
+    url: https://dev.kaiterra.com
+
+servers:
+  - url: https://api.kaiterra.com/v2
+
+security:
+  - apiKey: []
+
+tags:
+  - name: Organizations
+    description: >
+      The organization your API key belongs to. See
+      [Organizations and Access](https://dev.kaiterra.com/rest-api/v2/organizations-and-access).
+  - name: Sensors
+    description: >
+      The sensors in an organization. For pagination and `expand`, see [Requests and
+      Responses](https://dev.kaiterra.com/rest-api/v2/requests-and-responses).
+  - name: Readings
+    description: >
+      Readings from the sensors in an organization. Timestamps, time ranges, rollups and units are
+      described in [Metrics and
+      Readings](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings).
+
+paths:
+  /orgs/{org}:
+    get:
+      operationId: getOrganization
+      tags: [Organizations]
+      summary: Get an organization
+      description: >
+        Returns metadata about the given organization. Everything owned by the organization lives
+        under this path, such as `/v2/orgs/{org}/sensors`.
+      parameters:
+        - $ref: "#/components/parameters/org"
+      responses:
+        "200":
+          description: The organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+              example:
+                id: 0187e4b2-0000-7000-8000-000000000000
+                name: Acme Corp
+        "308":
+          $ref: "#/components/responses/WrongRegion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /orgs/{org}/sensors:
+    get:
+      operationId: listSensors
+      tags: [Sensors]
+      summary: List sensors
+      description: >
+        Lists the sensors in the organization that your API key can access, sorted by ID.
+
+
+        `ancestor` is an optional filter: the ID of a building, floor, or space. These are filtering
+        semantics, so if you query for sensors by a building, and the building is empty, you get
+        zero sensors back, not an error. To get a fixed set of sensors by ID, use `GET
+        /orgs/{org}/sensors/batch` instead.
+
+
+        Supports both cursor-based and limit-based pagination. See
+        [Paging](https://dev.kaiterra.com/rest-api/v2/requests-and-responses#paging).
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ancestor"
+        - $ref: "#/components/parameters/expand"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: One page of sensors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorListPaged"
+              examples:
+                cursorPage:
+                  summary: A cursor page with more to come
+                  value:
+                    items:
+                      - id: 00000000-0001-0101-0000-00007e57c0de
+                        model: LE-200
+                        serial: LE2-0123-456789
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000003
+                          type: floor
+                          code: "3"
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                        name: Reception
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                    page:
+                      next_cursor: MASi45ub7Qe4ZE36UT5G6cU4ud8Fhhe4deS4F3cw9KTAb8dLcukC7edhDQ7cn5d4gEYkbUrMWeWQLGsCmrG6d
+                lastPage:
+                  summary: The last cursor page
+                  value:
+                    items:
+                      - id: 00000000-0031-0101-0001-00007e57c0de
+                        model: SE-100
+                        serial: TC21O10001
+                        parent:
+                          id: 0189b2c0-0000-7000-8000-000000000001
+                          type: building
+                          code: HQ
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                        name: ""
+                    page:
+                      next_cursor: null
+                offsetPage:
+                  summary: An offset page, from ?limit=2&offset=0
+                  value:
+                    items:
+                      - id: 00000000-0001-0101-0000-00007e57c0de
+                        model: LE-200
+                        serial: LE2-0123-456789
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000003
+                          type: floor
+                          code: "3"
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                        name: Reception
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                    page:
+                      total: 143
+                offsetPastEnd:
+                  summary: An offset past the end, from ?limit=2&offset=1000
+                  value:
+                    items: []
+                    page:
+                      total: 143
+                expandLatest:
+                  summary: With ?expand=latest
+                  value:
+                    items:
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                        latest:
+                          - metric: co2
+                            units: ppm
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 655
+                          - metric: dew_point
+                            units: C
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 8.906391315341137
+                          - metric: humidity
+                            units: "%"
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 38
+                          - metric: pm10
+                            units: µg/m³
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 9
+                          - metric: pm25
+                            units: µg/m³
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 7
+                          - metric: temperature
+                            units: C
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 23.700000762939453
+                          - metric: tvoc
+                            units: ppb
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 212
+                    page:
+                      next_cursor: null
+        "308":
+          $ref: "#/components/responses/WrongRegion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /orgs/{org}/sensors/batch:
+    get:
+      operationId: batchSensors
+      tags: [Sensors]
+      summary: Get sensors by ID
+      description: >
+        Returns a fixed set of sensors.
+
+
+        On success, the response has exactly the number of IDs that were passed in, in the same
+        order. This means duplicates, or non-existent sensors, or sensors that your API key does not
+        have access to, are all errors. Duplicates return a `400`. Non-existent sensors, and sensors
+        that you can't access, return a `404` (which doesn't say whether the sensor exists
+        elsewhere). Either way, `errors` lists each offending value under the `id` parameter.
+
+
+        The response is not paginated, since the request already fixes the number of items. There's
+        no `page`, and the list parameters `ancestor`, `cursor`, `limit`, and `offset` are rejected.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ids"
+        - $ref: "#/components/parameters/expand"
+      responses:
+        "200":
+          description: The sensors, one per ID, in the order requested.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorList"
+              examples:
+                twoSensors:
+                  summary: Two sensors, from ?id=00000000-0031-0101-0000-00007e57c0de,00000000-0001-0101-0000-00007e57c0de
+                  value:
+                    items:
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                      - id: 00000000-0001-0101-0000-00007e57c0de
+                        model: LE-200
+                        serial: LE2-0123-456789
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000003
+                          type: floor
+                          code: "3"
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                        name: Reception
+                expandLatest:
+                  summary: With ?expand=latest
+                  value:
+                    items:
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                        latest:
+                          - metric: co2
+                            units: ppm
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 655
+                          - metric: dew_point
+                            units: C
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 8.906391315341137
+                          - metric: humidity
+                            units: "%"
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 38
+                          - metric: pm10
+                            units: µg/m³
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 9
+                          - metric: pm25
+                            units: µg/m³
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 7
+                          - metric: temperature
+                            units: C
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 23.700000762939453
+                          - metric: tvoc
+                            units: ppb
+                            points:
+                              - ts: "2025-03-01T10:42:34-05:00"
+                                value: 212
+        "308":
+          $ref: "#/components/responses/WrongRegion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /orgs/{org}/sensors/readings:
+    get:
+      operationId: listSensorReadings
+      tags: [Readings]
+      summary: Get readings from sensors that match a filter
+      description: >
+        Selects sensors by the same filter conditions as `GET /orgs/{org}/sensors`, then returns
+        readings from all of them (separately, not averaged) for the requested time period.
+
+
+        On success, the response is some or all readings from one or more of the sensors that match
+        the filter. This endpoint uses cursor-based pagination (limit-based pagination is not
+        supported). Additionally, note the following:
+
+
+        - Not all sensors are guaranteed to appear on each page. A sensor that is absent from one
+        page may still appear on subsequent pages.
+
+        - Every sensor that matches the filter will appear on at least one page, possibly with an
+        empty `readings`.
+
+        - Data is returned in order of ascending time for each sensor, **but not across sensors**.
+        In other words, if a page returns data for a given sensor that has maximum time T across all
+        metrics, then if subsequent pages contain data for that sensor, it will all fall after time
+        T.
+
+        - A page with no readings DOES NOT imply that there is no data remaining. Keep going until
+        `next_cursor` is `null`.
+
+        - Aside from these conditions, iteration order is at the discretion of the server.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ancestor"
+        - $ref: "#/components/parameters/begin"
+        - $ref: "#/components/parameters/end"
+        - $ref: "#/components/parameters/rollup"
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: One page of sensors with their readings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorListPaged"
+              examples:
+                hourly:
+                  summary: Hourly averages, with more to come
+                  description: A sensor with no readings in the time range still appears, with an empty `readings`.
+                  value:
+                    items:
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                        readings:
+                          - metric: co2
+                            units: ppm
+                            points:
+                              - ts: "2025-03-01T09:00:00-05:00"
+                                value: 612.4166666666666
+                              - ts: "2025-03-01T10:00:00-05:00"
+                                value: 655.2931034482758
+                          - metric: humidity
+                            units: "%"
+                            points:
+                              - ts: "2025-03-01T09:00:00-05:00"
+                                value: 37.53333333333333
+                              - ts: "2025-03-01T10:00:00-05:00"
+                                value: 38.1
+                          - metric: pm25
+                            units: µg/m³
+                            points:
+                              - ts: "2025-03-01T09:00:00-05:00"
+                                value: 6.85
+                              - ts: "2025-03-01T10:00:00-05:00"
+                                value: 7.283333333333333
+                          - metric: temperature
+                            units: C
+                            points:
+                              - ts: "2025-03-01T09:00:00-05:00"
+                                value: 23.218333180745443
+                              - ts: "2025-03-01T10:00:00-05:00"
+                                value: 23.641666730244955
+                      - id: 00000000-0031-0101-0001-00007e57c0de
+                        model: SE-100
+                        serial: TC21O10001
+                        parent:
+                          id: 0189b2c0-0000-7000-8000-000000000001
+                          type: building
+                          code: HQ
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                        name: ""
+                        readings: []
+                    page:
+                      next_cursor: LaYyNoVKf58ZTBqNAYT3j5qcdsyuMNmPfYetW5v6JXmj54omLidkuVKnRyjP2WPBg8Y4ErK9pGSSxY6BVScJy
+        "308":
+          $ref: "#/components/responses/WrongRegion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /orgs/{org}/sensors/batch/readings:
+    get:
+      operationId: batchSensorReadings
+      tags: [Readings]
+      summary: Get readings from sensors by ID
+      description: >
+        Returns readings from a fixed set of sensors for the requested time period. The IDs follow
+        the same rules as in `GET /orgs/{org}/sensors/batch`: duplicates return a `400`, and
+        non-existent sensors and sensors that you can't access return a `404`.
+
+
+        On success, the response is some or all readings from one or more of the IDs that were
+        passed in. Unlike `/sensors/batch`, this endpoint is paginated, since readings can be large.
+        It uses cursor-based pagination (limit-based pagination is not supported). Additionally,
+        note the following:
+
+
+        - Not all IDs are guaranteed to appear on each page. An ID that is absent from one page may
+        still appear on subsequent pages.
+
+        - Every ID will appear on at least one page, possibly with an empty `readings`.
+
+        - Data is returned in order of ascending time for each sensor, **but not across sensors**.
+        In other words, if a page returns data for a given sensor that has maximum time T across all
+        metrics, then if subsequent pages contain data for that sensor, it will all fall after time
+        T.
+
+        - A page with no readings DOES NOT imply that there is no data remaining. Keep going until
+        `next_cursor` is `null`.
+
+        - Aside from these conditions, iteration order is at the discretion of the server.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ids"
+        - $ref: "#/components/parameters/begin"
+        - $ref: "#/components/parameters/end"
+        - $ref: "#/components/parameters/rollup"
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: One page of sensors with their readings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorListPaged"
+              examples:
+                raw:
+                  summary: Readings as the sensor reported them, without rollup
+                  value:
+                    items:
+                      - id: 00000000-0031-0101-0000-00007e57c0de
+                        model: SE-200
+                        serial: TG22210001
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000004
+                          type: space
+                          code: 3A
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                          - id: 018e91a0-0000-7000-8000-000000000004
+                            type: space
+                            code: 3A
+                        name: Meeting Room 3A
+                        readings:
+                          - metric: co2
+                            units: ppm
+                            points:
+                              - ts: "2025-03-01T09:00:34-05:00"
+                                value: 607
+                              - ts: "2025-03-01T09:01:34-05:00"
+                                value: 614
+                          - metric: humidity
+                            units: "%"
+                            points:
+                              - ts: "2025-03-01T09:00:34-05:00"
+                                value: 37
+                              - ts: "2025-03-01T09:01:34-05:00"
+                                value: 38
+                          - metric: pm25
+                            units: µg/m³
+                            points:
+                              - ts: "2025-03-01T09:00:34-05:00"
+                                value: 7
+                              - ts: "2025-03-01T09:01:34-05:00"
+                                value: 6
+                          - metric: temperature
+                            units: C
+                            points:
+                              - ts: "2025-03-01T09:00:34-05:00"
+                                value: 23.100000381469727
+                              - ts: "2025-03-01T09:01:34-05:00"
+                                value: 23.200000762939453
+                      - id: 00000000-0001-0101-0000-00007e57c0de
+                        model: LE-200
+                        serial: LE2-0123-456789
+                        parent:
+                          id: 018e91a0-0000-7000-8000-000000000003
+                          type: floor
+                          code: "3"
+                        ancestors:
+                          - id: 0189b2c0-0000-7000-8000-000000000001
+                            type: building
+                            code: HQ
+                          - id: 018e91a0-0000-7000-8000-000000000003
+                            type: floor
+                            code: "3"
+                        name: Reception
+                        readings: []
+                    page:
+                      next_cursor: null
+        "308":
+          $ref: "#/components/responses/WrongRegion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: >
+        Your Kaiterra API key, passed as a bearer token (`Authorization: Bearer <key>`). Unlike API
+        v1, the key is not accepted in the query string; `?key=` returns a `401`. A request that
+        carries more than one kind of credential returns a `400`. See
+        [Auth](https://dev.kaiterra.com/rest-api/auth).
+
+  parameters:
+    ancestor:
+      name: ancestor
+      in: query
+      description: >
+        `id` of any ancestor of the sensor: a building, floor, space, or otherwise. Selects all of
+        the sensors under it. If the ID is not an entity in this organization, a `400` is returned.
+      required: false
+      schema:
+        type: string
+        format: uuid
+    ids:
+      name: id
+      in: query
+      description: >
+        Comma-separated list of sensor IDs, max 100.
+      required: true
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 100
+        items:
+          type: string
+          format: uuid
+      example: [00000000-0031-0101-0000-00007e57c0de, 00000000-0001-0101-0000-00007e57c0de]
+    expand:
+      name: expand
+      in: query
+      required: false
+      description: >
+        Comma-separated list of optional properties to add to each sensor. `latest` is the most
+        recent reading of each metric reported by the sensor, however old it is. A metric whose
+        latest reading is more than 24 hours older than the sensor's newest reading is left out, so
+        a module that was removed stops appearing. An unknown value returns a `400`.
+      style: form
+      explode: false
+      schema:
+        type: array
+        items:
+          type: string
+          enum: [latest]
+    begin:
+      name: begin
+      in: query
+      required: true
+      description: >
+        The **inclusive** lower bound of the query, as an RFC 3339 time. It can be expressed in any
+        valid offset from UTC. Fractional seconds are tolerated but ignored. With `rollup`, a bucket
+        is included if its timestamp (the beginning of the bucket) is at or after `begin`.
+      schema:
+        type: string
+        format: date-time
+      example: "2025-03-01T00:00:00-05:00"
+    end:
+      name: end
+      in: query
+      required: false
+      description: >
+        The **exclusive** upper bound of the query, as an RFC 3339 time. Default: now. If the
+        response spans more than one page, "now" is the time of the first request, and later pages
+        keep using that value. Since `end < begin` will always return no data, and is probably a
+        mistake, this returns a `400`. With `rollup`, a bucket is included if its timestamp is
+        before `end`, and all available data inside the bucket is included in the average, even if
+        `end` falls midway through it.
+      schema:
+        type: string
+        format: date-time
+    rollup:
+      name: rollup
+      in: query
+      required: false
+      description: >
+        Aggregates readings in chunks of this amount of time. Each chunk, or "bucket", is labelled
+        with the time at which it begins. For example, for hourly averages, use `rollup=1h`; `d` is
+        also supported for days, as in `7d`. Without `rollup`, readings are returned as the sensor
+        reported them.
+
+
+        Valid values are as follows:
+
+
+        - For values less than `1h`, `rollup` must divide evenly into `1h`. The minimum is `1m`.
+
+        - Else, for values less than `24h`, `rollup` must be a whole number of hours, and divide
+        evenly into `24h`.
+
+        - Else, `rollup` must be a whole number of days, up to `30d`.
+
+
+        The boundaries between buckets depend on the building's time zone. For example, `rollup=24h`
+        represents daily averages, midnight to midnight local time, so during a daylight saving time
+        transition the bucket will contain 23 or 25 hours. Days are counted from the Sunday before
+        1970-01-01 (so 7 day averages are Sunday-Saturday).
+      schema:
+        type: string
+      example: 1h
+    org:
+      name: org
+      in: path
+      required: true
+      description: >
+        Either `me` (the home organization of your API key), or the organization's ID. Anything else
+        returns a `400`, and the error names `org`. The ID of an organization that your API key
+        can't access returns a `403`.
+      schema:
+        type: string
+        example: me
+    cursor:
+      name: cursor
+      in: query
+      required: false
+      description: >
+        The `page.next_cursor` from the previous response. Cursors are opaque. `cursor` cannot be
+        combined with `limit` or `offset`. Subsequent requests must use the same query parameters as
+        the request that returned the cursor (in any order). Otherwise, a `400` is returned, and the
+        error names `cursor`.
+      schema:
+        type: string
+    limit:
+      name: limit
+      in: query
+      required: false
+      description: >
+        Activates limit-based pagination, with this many items per page. Valid values are from 1 to
+        250. The response's `page` object then carries `total`.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+    offset:
+      name: offset
+      in: query
+      required: false
+      description: >
+        The number of items to skip (this is an item count, not a page count). Only valid together
+        with `limit`; `limit` without `offset` returns the first page. Requesting an offset beyond
+        the end of the collection is not an error; instead, an empty `items` list is returned, along
+        with the current `total`.
+      schema:
+        type: integer
+        minimum: 0
+
+  schemas:
+    Organization:
+      type: object
+      description: >
+        Basic organization metadata. Everything owned by the organization lives under
+        `/v2/orgs/{org}/`.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The organization's ID. Use it as the `{org}` path segment.
+        name:
+          type: string
+          description: The organization's display name.
+
+    EntityReference:
+      type: object
+      description: >
+        Enough information to identify an entity within an organization, with a bit of extra
+        metadata for convenience.
+      required: [id, type, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The entity's ID.
+        type:
+          type: string
+          description: >
+            The entity's type. `ext` is an entity imported from another system, whose kind Kaiterra
+            doesn't model.
+          enum: [building, floor, space, hvac_equipment, ext]
+        code:
+          type: string
+          description: >
+            The entity's code: a short human key, unique among the entities that share a parent. For
+            an `ext` entity it may be empty.
+      example:
+        id: 0189b2c0-0000-7000-8000-000000000001
+        type: building
+        code: HQ
+
+    Sensor:
+      type: object
+      description: A piece of hardware that takes readings.
+      required: [id, model, serial, parent, ancestors, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: >
+            The sensor's ID. Note that this is not the serial number.
+        model:
+          type: string
+          description: The sensor's model.
+          example: SE-200
+        serial:
+          type: string
+          description: The number printed on the case.
+          example: "0123456789ABCDEF"
+        parent:
+          allOf:
+            - $ref: "#/components/schemas/EntityReference"
+          description: The entity the sensor is placed in.
+        ancestors:
+          type: array
+          description: Every entity above the sensor, root first, ending with the parent.
+          items:
+            $ref: "#/components/schemas/EntityReference"
+        name:
+          type: string
+          description: The name a user gave the sensor. Empty when it has none.
+          example: Lobby
+        latest:
+          type: array
+          description: >
+            Expandable (`expand=latest`). Most recent reading of each metric. Each item has exactly
+            one point.
+          items:
+            $ref: "#/components/schemas/MetricReadings"
+        readings:
+          type: array
+          description: >
+            Present only when readings were requested, i.e. on the `/readings` endpoints. The
+            sensor's readings on this page, one item per metric.
+          items:
+            $ref: "#/components/schemas/MetricReadings"
+
+    MetricReadings:
+      type: object
+      description: >
+        Readings of a single measured or calculated metric, with their units.
+      required: [metric, units, points]
+      properties:
+        metric:
+          type: string
+          description: >
+            The metric's name. See
+            [Metric names](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings#metric-names).
+          example: pm25
+        units:
+          type: string
+          description: >
+            The units code for every value in `points`. See
+            [Units](https://dev.kaiterra.com/rest-api/v2/metrics-and-readings#units).
+          example: µg/m³
+        points:
+          type: array
+          description: >
+            The readings, in ascending order by time.
+          items:
+            $ref: "#/components/schemas/Reading"
+
+    Reading:
+      type: object
+      description: >
+        One value of a metric, and the time at which it was measured.
+      required: [ts, value]
+      properties:
+        ts:
+          type: string
+          format: date-time
+          description: >
+            Timestamp, in RFC 3339 format. The offset from UTC comes from the time zone of the
+            building where the sensor lives. Sensors that are not assigned to a building, or whose
+            building has no time zone, use UTC (`Z`). With `rollup`, this is the beginning of the
+            bucket.
+          example: "2025-03-01T09:00:00-05:00"
+        value:
+          type: number
+          example: 12.5
+
+    PageResponse:
+      type: object
+      description: >
+        Tells the client how to retrieve more items. In cursor pagination mode, only `next_cursor`
+        is present; in limit mode, only `total` is present.
+      properties:
+        next_cursor:
+          type: string
+          nullable: true
+          description: >
+            If the collection has more items, this is the value to pass to `cursor` on your next
+            query. Otherwise, this is the literal `null`.
+        total:
+          type: integer
+          description: Total number of items that would be returned in the absence of pagination.
+
+    SensorListPaged:
+      type: object
+      description: >
+        A list of sensors, together with pagination information.
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          description: The sensors on this page.
+          items:
+            $ref: "#/components/schemas/Sensor"
+        page:
+          allOf:
+            - $ref: "#/components/schemas/PageResponse"
+          description: >
+            Always present, even if `items` is empty, or if this is the last page.
+
+    SensorList:
+      type: object
+      description: >
+        A list of sensors, as returned by a batch request. There's no `page`, since the request
+        already fixes the number of items.
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: One sensor per ID requested, in the order requested.
+          items:
+            $ref: "#/components/schemas/Sensor"
+
+    Problem:
+      type: object
+      description: >
+        An RFC 9457 Problem Details document. Every error response has this shape and is served as
+        `application/problem+json`.
+      required: [type, title, status, instance]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: >
+            A URI naming the kind of problem. It's always `about:blank`, which means the status code
+            is the whole story.
+          example: about:blank
+        title:
+          type: string
+          description: The HTTP reason phrase.
+          example: Bad Request
+        status:
+          type: integer
+          description: >
+            The HTTP status, repeated so that a body pasted into a ticket or stored in a log without
+            its headers still says what happened.
+          example: 400
+        detail:
+          type: string
+          description: >
+            The error's message, when there is one. It's written for a person to read, and it's not
+            for clients to parse.
+        instance:
+          type: string
+          format: uri
+          description: >
+            A URI identifying this specific occurrence, in the form `urn:kaiterra:request:<id>`.
+            Quote it when contacting support.
+          example: urn:kaiterra:request:9uUxcJnTPk
+        errors:
+          type: array
+          description: >
+            Field-level errors. Present only on a `400` or `404` that has field-level information;
+            most errors do not.
+          items:
+            $ref: "#/components/schemas/ProblemError"
+
+    ProblemError:
+      type: object
+      description: >
+        One part of the request, and what's wrong with it. One entry carries one of `pointer` or
+        `parameter`, never both.
+      required: [detail]
+      properties:
+        pointer:
+          type: string
+          description: >
+            A JSON Pointer into the request body, in URI fragment form, such as
+            `#/items/2/parent/id`.
+        parameter:
+          type: string
+          description: The name of the query or path parameter.
+          example: limit
+        detail:
+          type: string
+          description: What's wrong with that part of the request.
+          example: must be between 1 and 250
+
+  responses:
+    WrongRegion:
+      description: >
+        The request was not made against the organization's home region. Repeat the request at the
+        URL in `Location`, with the same credentials.
+      headers:
+        Location:
+          description: The same path and query on the organization's home region.
+          schema:
+            type: string
+            format: uri
+          example: https://api.kaiterra.cn/v2/orgs/me/sensors
+    BadRequest:
+      description: >
+        The request is malformed. If the problem is with specific parameters, `errors` names each
+        one. Otherwise there is only a `detail`, as when a request carries more than one kind of
+        credential.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalidParameters:
+              summary: Two invalid parameters, from ?limit=500&expand=foo
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                instance: urn:kaiterra:request:yRFA6CAFjF
+                errors:
+                  - parameter: expand
+                    detail: "\"foo\" is not an expandable property"
+                  - parameter: limit
+                    detail: must be between 1 and 250
+            unknownParameter:
+              summary: A parameter this operation doesn't take
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                instance: urn:kaiterra:request:1YveCHK1AT
+                errors:
+                  - parameter: expand
+                    detail: unknown URL parameter
+            duplicateID:
+              summary: An ID listed twice
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                instance: urn:kaiterra:request:bQgdM9mwZg
+                errors:
+                  - parameter: id
+                    detail: 00000000-0031-0101-0000-00007e57c0de is listed more than once
+            cursorWithLimit:
+              summary: cursor and limit together
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                instance: urn:kaiterra:request:ikp4Wzxrxk
+                errors:
+                  - parameter: limit
+                    detail: limit and cursor cannot be used together
+    Unauthorized:
+      description: >
+        Missing or invalid credentials. Note that an API key passed in the query string (`?key=`) is
+        not accepted, and also returns a `401`. Pass it as `Authorization: Bearer <key>`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            instance: urn:kaiterra:request:Hq3TzW8cLe
+    Forbidden:
+      description: >
+        The credentials belong to another organization, or to no organization.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            instance: urn:kaiterra:request:Pd6NvB2kYs
+    NotFound:
+      description: >
+        A resource named in the request does not exist, or you're not allowed to know whether it
+        exists. If the request named it in a parameter, `errors` lists each missing value. A list
+        whose filters match nothing is a `200` with empty `items`, never a `404`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            instance: urn:kaiterra:request:Tn5GkE9wUb
+            errors:
+              - parameter: id
+                detail: 00000000-0031-0101-0002-00007e57c0de not found
+    InternalServerError:
+      description: >
+        Server fault. Quote `instance` when contacting support.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            instance: urn:kaiterra:request:Fw4RjM7xQa
