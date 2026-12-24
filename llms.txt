@@ -5,6 +5,7 @@
 ## Documentation
 
 - [REST API overview](https://dev.kaiterra.com/rest-api.md): Get started with the Kaiterra API, which gives your programs access to the air quality data reported by your Kaiterra devices.
+- [MCP server](https://dev.kaiterra.com/mcp.md): The Kaiterra MCP server lets AI assistants read your building air quality data directly.
 - [Auth](https://dev.kaiterra.com/rest-api/auth.md): How to get an API key, keep it safe, and authenticate requests to API v1 and API v2.
 - [Requests and Responses](https://dev.kaiterra.com/rest-api/v2/requests-and-responses.md): Behavior common to all API v2 endpoints, including lists and batch lookups, pagination, expansions, and errors.
 - [Organizations and Access](https://dev.kaiterra.com/rest-api/v2/organizations-and-access.md): How API v2 identifies your organization, its sensors, and the buildings, floors, and spaces they're in, and what your API key is allowed to access.
